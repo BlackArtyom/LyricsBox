@@ -2,11 +2,15 @@
 // Run: node server.js   ->  open http://<computer-ip>:3000 on old phones/tablets
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { spawn } = require('child_process');
 const LyricPresets = require('./presets');
 const { startMDNS, getLanIPs } = require('./mdns');
 const LyricQR = require('./qr');
 let activePort = Number(process.env.PORT) || 80;
+const LOCAL_ROOM = (process.argv.find(a => a.startsWith('--room=')) || '').split('=')[1] || process.env.LYRICBOX_ROOM || 'default';
+const CMD_FILE = path.join(os.tmpdir(), 'lyricbox-cmd.txt');
 
 const rooms = new Map();
 const lyricsCache = new Map();
@@ -123,8 +127,18 @@ function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (req.method === 'GET' && url.pathname === '/') {
+    const host = String(req.headers.host || '').split(':')[0].toLowerCase();
+    const isLocalPC = (host === 'localhost' || host === '127.0.0.1') && !url.search;
+    if (isLocalPC) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(fs.readFileSync(path.join(__dirname, 'public', 'dashboard.html')));
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(__dirname, 'display.html')));
+  }
+  if (req.method === 'GET' && url.pathname === '/dashboard') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end(fs.readFileSync(path.join(__dirname, 'public', 'dashboard.html')));
   }
   if (req.method === 'GET' && url.pathname === '/motion-engine.js') {
     res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
@@ -227,7 +241,11 @@ const server = http.createServer(async (req, res) => {
     const body = await readBody(req);
     const room = getRoom(url.searchParams.get('room') || body.room);
     if (body && ['toggle', 'next', 'prev'].includes(body.action)) {
-      room.pendingCmds.push(body.action);
+      if (localAgentActive && room.name === LOCAL_ROOM.toLowerCase()) {
+        try { fs.appendFileSync(CMD_FILE, body.action + '\n'); } catch (_) {}
+      } else {
+        room.pendingCmds.push(body.action);
+      }
     }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end('{"ok":true}');
@@ -259,19 +277,74 @@ function printBanner(port) {
   const primaryUrl = ips.length ? ('http://' + ips[0] + suffix) : localUrl;
 
   console.log('\n========================================');
-  console.log('  LyricsBox running on port ' + port);
+  console.log('  LyricsBox running on port ' + port + ' (Single-Terminal Mode)');
   console.log('========================================');
-  console.log('  mDNS    : ' + localUrl);
-  ips.forEach(ip => console.log('  LAN IP  : http://' + ip + suffix));
-  console.log('  Connect : ' + localUrl + '/connect');
-  console.log('  Control : ' + localUrl + '/control');
+  console.log('  Dashboard : http://localhost' + suffix + '/dashboard');
+  console.log('  mDNS      : ' + localUrl);
+  ips.forEach(ip => console.log('  LAN IP    : http://' + ip + suffix));
+  console.log('  Connect   : ' + localUrl + '/connect');
+  console.log('  Clock     : ' + localUrl + '/?mode=clock');
   console.log('----------------------------------------');
   console.log('  Scan QR to open on phone (' + primaryUrl + '/?profile=phone):');
   console.log(LyricQR.toASCII(primaryUrl + '/?profile=phone'));
   console.log('========================================\n');
 }
 
+/* Built-in Windows Media Agent (no second terminal needed!) */
+let localAgentActive = false;
+function startLocalAgent() {
+  if (process.platform !== 'win32') return;
+  if (process.argv.includes('--no-agent') || process.env.LYRICBOX_NO_AGENT === '1') return;
+
+  localAgentActive = true;
+  let last = null;
+  const ps = spawn('powershell.exe', [
+    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'media.ps1')
+  ]);
+
+  let buf = '';
+  ps.stdout.setEncoding('utf8');
+  ps.stdout.on('data', chunk => {
+    buf += chunk;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line) continue;
+      try {
+        const m = JSON.parse(line);
+        const key = m.artist + '|' + m.title;
+        const now = Date.now();
+        let changed = !last || last.key !== key || last.playing !== m.playing;
+        if (!changed && m.playing) {
+          const expected = last.position + (now - last.sentAt) / 1000;
+          if (Math.abs(m.position - expected) > 1.5) changed = true;
+        }
+        if (!changed && now - last.sentAt > 10000) changed = true;
+        if (!changed) continue;
+        last = { key, playing: m.playing, position: m.position, sentAt: now };
+        if (!m.title) console.log('[Media] Nothing is playing');
+        else console.log('[Media] ' + (m.playing ? 'Playing: ' : 'Paused:  ') + m.artist + ' - ' + m.title + (m.source ? ' [' + m.source + ']' : ''));
+        const room = getRoom(LOCAL_ROOM);
+        const suggested = LyricPresets.pickPresetForTrack(m.artist || '', m.title || '', m.duration || 0);
+        room.state = { ...room.state, ...m, cover: '', suggestedPreset: suggested.id, ts: Date.now() };
+        broadcast(room);
+      } catch (_) {}
+    }
+  });
+  ps.stderr.on('data', d => {
+    const msg = String(d).trim();
+    if (msg) console.error('[Media]', msg);
+  });
+  ps.on('exit', code => {
+    localAgentActive = false;
+    console.warn('[Media] media.ps1 stopped (code ' + code + ')');
+  });
+  process.on('SIGINT', () => { try { ps.kill(); } catch (_) {} process.exit(0); });
+}
+
 startMDNS('lyricsbox.local');
+startLocalAgent();
 
 server.on('error', err => {
   if ((err.code === 'EACCES' || err.code === 'EADDRINUSE') && activePort === 80 && !process.env.PORT) {

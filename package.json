@@ -1,0 +1,12 @@
+{
+  "name": "lyricsbox",
+  "version": "1.0.0",
+  "description": "Motion-graphics synced lyrics, pixel clock, and album display",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

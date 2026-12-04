@@ -34,21 +34,16 @@ Turn old phones, tablets, 2nd monitors, and TVs into **60fps Motion-Graphics Syn
    cd lyricsbox
    ```
 
-2. **Start the server** (Terminal 1):
+2. **Start LyricsBox (Single Terminal — server + Windows media agent together):**
    ```powershell
    node server.js
    ```
-   The terminal will display `http://lyricsbox.local`, your LAN IP(s), and a scannable **QR code**.
+   *(Or `npm start`.)* The terminal displays the **Dashboard URL**, `http://lyricsbox.local`, your LAN IP(s), and a scannable **QR code**.
 
-3. **Start the Windows media agent** (Terminal 2):
-   ```powershell
-   node agent.js
-   ```
-
-4. **Open on any device:**
-   - Scan the QR code in the terminal, or open `http://lyricsbox.local` (or `http://<computer-ip>`)
-   - Connect hub with QR & profile links: `http://lyricsbox.local/connect`
-   - Manual test panel: `http://lyricsbox.local/control`
+3. **Open the UI Editor / Dashboard or Display:**
+   - On your PC: open `http://localhost` (opens the **Dashboard & Live UI Editor** where you can edit styles and launch screens)
+   - Pixel Clock & Date (2nd screen, pure black OLED): `http://lyricsbox.local/?mode=clock`
+   - Scan the QR code in the terminal (or open `http://lyricsbox.local/connect`) to connect phones, tablets, or TVs
    - Built-in Demo mode (no music needed): `http://lyricsbox.local/?demo=1`
 
 ---

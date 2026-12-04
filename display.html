@@ -215,11 +215,16 @@ body.playing .vinyl{animation-play-state:running}
 #cmeta{text-align:center}
 #cmeta b{display:block;font-size:clamp(20px,2.8vw,34px)}
 #cmeta span{display:block;margin-top:.3em;color:rgba(255,255,255,.65);font-size:clamp(15px,1.8vw,22px)}
-#clock{display:none;position:fixed;inset:0;place-items:center;font-size:clamp(80px,24vw,300px);font-weight:300;letter-spacing:-.04em;z-index:6}
+#clock{display:none;position:fixed;inset:0;background:#000;place-items:center;align-content:center;gap:2.5vh;z-index:12;font-family:var(--font-mono)}
+#px-clock{display:block;max-width:92vw;max-height:54vh}
+#px-date{font-size:clamp(16px,2.8vw,34px);font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.72)}
+#px-now{font-size:clamp(12px,1.6vw,18px);color:rgba(255,255,255,.42);letter-spacing:.06em;max-width:86vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 body.m-cover #mg-wrap,body.m-cover #track-pill{display:none}
 body.m-cover #cover-stage{display:grid}
-body.m-clock #mg-wrap,body.m-clock #track-pill,body.m-clock #cover-stage{display:none}
+body.m-clock #bg-grad,body.m-clock #svg-scene,body.m-clock #bg-viz,body.m-clock #shade,
+body.m-clock #mg-wrap,body.m-clock #track-pill,body.m-clock #cover-stage{display:none !important}
+body.m-clock{background:#000 !important}
 body.m-clock #clock{display:grid}
 
 /* Auto-hiding HUD & Settings Drawer */
@@ -269,6 +274,8 @@ body[data-perf="lite"] .hbtn,body[data-perf="lite"] #cfg-panel{backdrop-filter:n
   <button id="nextSceneBtn" class="hbtn" type="button" title="Next Scene">▶</button>
   <button id="flowBtn" class="hbtn" type="button">✦ Auto</button>
   <button id="demoBtn" class="hbtn" type="button">Demo</button>
+  <button id="clockBtn" class="hbtn" type="button" title="Pixel Clock">🕰️</button>
+  <a id="dashLink" class="hbtn" href="/dashboard" style="text-decoration:none" title="UI Editor / Dashboard">🎛️</a>
   <a id="connLink" class="hbtn" href="/connect" style="text-decoration:none" title="Connect Devices & QR">QR</a>
   <button id="cfgBtn" class="hbtn" type="button">⚙</button>
 </div>
@@ -366,7 +373,11 @@ body[data-perf="lite"] .hbtn,body[data-perf="lite"] #cfg-panel{backdrop-filter:n
   <div id="disc"><div class="vinyl"><div class="label"><img id="cimg" alt=""></div></div></div>
   <div id="cmeta"><b id="cmtitle"></b><span id="cmartist"></span></div>
 </section>
-<div id="clock"></div>
+<div id="clock">
+  <canvas id="px-clock"></canvas>
+  <div id="px-date"></div>
+  <div id="px-now"></div>
+</div>
 <div id="warm-overlay"></div>
 <div id="dim-overlay"></div>
 <div id="sleep-screen"><div><b id="sleep-clock">00:00</b><span>Yuxu rejimi · Oyanmaq üçün toxunun</span></div></div>
@@ -780,8 +791,61 @@ async function loadTrack(){
   }
 }
 
+/* Pixel / Dot-Matrix Clock Renderer on pure black */
+const PX_DIGITS={
+  '0':['01110','10001','10011','10101','11001','10001','01110'],
+  '1':['00100','01100','00100','00100','00100','00100','01110'],
+  '2':['01110','10001','00001','00110','01000','10000','11111'],
+  '3':['11110','00001','00001','01110','00001','00001','11110'],
+  '4':['00010','00110','01010','10010','11111','00010','00010'],
+  '5':['11111','10000','11110','00001','00001','10001','01110'],
+  '6':['01110','10000','11110','10001','10001','10001','01110'],
+  '7':['11111','00001','00010','00100','01000','01000','01000'],
+  '8':['01110','10001','10001','01110','10001','10001','01110'],
+  '9':['01110','10001','10001','01111','00001','00001','01110'],
+  ':':['00000','00100','00100','00000','00100','00100','00000']
+};
+let lastPxKey='';
+function drawPixelClock(){
+  const now=new Date();
+  const hh=String(now.getHours()).padStart(2,'0');
+  const mm=String(now.getMinutes()).padStart(2,'0');
+  const ss=String(now.getSeconds()).padStart(2,'0');
+  const key=hh+mm+ss;
+  if(key===lastPxKey)return;
+  lastPxKey=key;
+
+  const cv=$('px-clock'),ctx=cv.getContext('2d');
+  const cell=Math.max(8,Math.min(22,Math.floor(Math.min(innerWidth*.019,innerHeight*.036))));
+  const gap=Math.max(2,Math.floor(cell*.22));
+  const step=cell+gap;
+  const str=hh+':'+mm+':'+ss;
+  const cols=str.length*5+(str.length-1)*1.5;
+  const w=Math.ceil(cols*step),h=7*step;
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  ctx.clearRect(0,0,w,h);
+
+  const blinkOn=now.getSeconds()%2===0;
+  let ox=0;
+  for(let ci=0;ci<str.length;ci++){
+    const ch=str[ci],grid=PX_DIGITS[ch]||PX_DIGITS['0'];
+    const isSec=ci>=6;
+    const isColon=ch===':';
+    for(let r=0;r<7;r++){
+      for(let c=0;c<5;c++){
+        const on=grid[r][c]==='1'&&(!isColon||blinkOn);
+        ctx.fillStyle=on?(isSec?'rgba(255,255,255,.55)':'#ffffff'):'rgba(255,255,255,.06)';
+        ctx.fillRect(Math.round(ox+c*step),r*step,cell,cell);
+      }
+    }
+    ox+=6.5*step;
+  }
+  $('px-date').textContent=now.toLocaleDateString('az-AZ',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  $('px-now').textContent=(st&&st.title)?('♪ '+st.artist+' — '+st.title):'';
+}
+
 function tick(){
-  if(mode==='clock')$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  if(document.body.classList.contains('m-clock'))drawPixelClock();
   if(sleepEnd>0){
     const remMs=sleepEnd-Date.now();
     if(remMs<=0&&!sleeping){
@@ -875,6 +939,14 @@ $('profBtn').addEventListener('click',e=>{
   const next=keys[(keys.indexOf(devPrefs.profile)+1)%keys.length];
   setDeviceProfile(next);
 });
+$('clockBtn').addEventListener('click',e=>{
+  e.stopPropagation();
+  const isClock=document.body.classList.toggle('m-clock');
+  document.body.classList.toggle('m-lyrics',!isClock);
+  $('clockBtn').classList.toggle('on',isClock);
+  lastPxKey='';showHud();
+});
+$('dashLink').addEventListener('click',e=>e.stopPropagation());
 $('connLink').addEventListener('click',e=>e.stopPropagation());
 $('c-profile').addEventListener('change',e=>setDeviceProfile(e.target.value));
 $('c-dim').addEventListener('change',e=>{
