@@ -1,13 +1,13 @@
 # LyricsBox
 
-Turn old phones, tablets, 2nd monitors, and TVs into **60fps Motion-Graphics Synced Lyrics, Pixel Clock & Album Art Displays** controlled from your Windows PC — in a **single terminal** with **zero npm packages to install**.
+Turn old phones, tablets, monitors, TVs and any screens can go browser into ** Motion-Graphics Synced Lyrics, Pixel Clock & Album Art Displays** controlled from your Windows PC — in a **single terminal** with **zero npm packages to install**.
 
 ---
 
 ## Screenshots
 
 
-| Dashboard & Live UI Editor | Motion-Graphics Lyrics | Pixel Clock & Date (OLED Black) |
+| Dashboard & Live UI Editor | Motion-Graphics Lyrics | Pixel Clock & Date |
 |---|---|---|
 | ![Dashboard](screenshots/dashboard.png) | ![Lyrics](screenshots/lyrics.png) | ![Pixel Clock](screenshots/clock.png) |
 
