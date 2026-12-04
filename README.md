@@ -6,7 +6,6 @@ Turn old phones, tablets, 2nd monitors, and TVs into **60fps Motion-Graphics Syn
 
 ## Screenshots
 
-> Add your screenshots to `screenshots/` (`dashboard.png`, `lyrics.png`, `clock.png`) to display them here:
 
 | Dashboard & Live UI Editor | Motion-Graphics Lyrics | Pixel Clock & Date (OLED Black) |
 |---|---|---|
