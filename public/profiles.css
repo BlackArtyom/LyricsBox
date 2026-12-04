@@ -1,0 +1,58 @@
+/* lyricbox - Screen Profiles (phone, monitor, tv, night), Dimmer & Sleep Overlay */
+:root{
+  --prof-font-scale:1;
+  --prof-line-gap:0.16em;
+  --prof-anim-speed:1;
+  --dim-alpha:0;
+  --warm-alpha:0;
+}
+
+/* Profile-specific layout & typography tuning */
+body[data-profile="phone"] #mg-wrap{
+  padding:max(2.5vh,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right)) max(10vh,env(safe-area-inset-bottom)) max(4vw,env(safe-area-inset-left));
+}
+body[data-profile="phone"] #track-pill{
+  width:min(94vw,460px);padding:6px 10px 8px 8px;bottom:max(8px,env(safe-area-inset-bottom));
+}
+
+body[data-profile="monitor"] #mg-wrap{
+  padding:5vh 7vw 13vh;
+}
+
+body[data-profile="tv"] #mg-wrap{
+  padding:6vh 8vw 15vh;
+}
+body[data-profile="tv"] .mg-line{
+  text-shadow:0 3px 16px rgba(0,0,0,.55);
+}
+body[data-profile="tv"] #mg-next{
+  font-size:calc(clamp(20px,2.8vw,34px) * var(--mg-scale));
+}
+
+/* Night / Sleep Profile: calm, warm, zero harsh flashes */
+body[data-profile="night"] #bg-grad i{opacity:.18 !important}
+body[data-profile="night"] #svg-scene{opacity:.24 !important}
+body[data-profile="night"] .mg-w.cur{color:#ffd9b3 !important;text-shadow:none !important}
+body[data-noflash="1"][data-bg="popflash"]{background:#0d0b0a !important;color:#e8dcc8 !important}
+body[data-noflash="1"][data-bg="crimson"]{background:#140b0b !important;color:#e8d0c8 !important}
+
+/* Warm amber night-shift & brightness dimmer overlays */
+#warm-overlay{
+  position:fixed;inset:0;pointer-events:none;z-index:40;
+  background:rgba(255,140,40,var(--warm-alpha));mix-blend-mode:multiply;
+  transition:background .5s ease;
+}
+#dim-overlay{
+  position:fixed;inset:0;pointer-events:none;z-index:41;
+  background:rgba(0,0,0,var(--dim-alpha));
+  transition:background .8s ease;
+}
+
+/* Sleep Standby State */
+#sleep-screen{
+  position:fixed;inset:0;z-index:45;display:none;place-items:center;text-align:center;
+  background:rgba(0,0,0,.92);color:rgba(255,215,175,.65);cursor:pointer;padding:6vw;
+}
+#sleep-screen.active{display:grid}
+#sleep-screen b{display:block;font-size:clamp(38px,10vw,96px);font-weight:300;letter-spacing:-.03em}
+#sleep-screen span{display:block;margin-top:10px;font-size:14px;opacity:.7}

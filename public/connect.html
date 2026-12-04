@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="az"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LyricsBox — Cihaz Qoş (Connect)</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  background:radial-gradient(ellipse at 20% 10%,#1b123d,#070914 70%);color:#f3f4f8;
+  display:grid;place-items:center;padding:24px}
+.card{width:min(94vw,640px);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);
+  border-radius:20px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+h1{margin:0 0 6px;font-size:24px}
+p.sub{margin:0 0 20px;color:rgba(255,255,255,.65);font-size:14px}
+.grid{display:grid;grid-template-columns:190px 1fr;gap:22px;align-items:center}
+#qr-box{width:190px;height:190px;border-radius:14px;overflow:hidden;background:#fff;padding:6px}
+#qr-box svg{width:100%;height:100%;display:block}
+.urls{display:grid;gap:8px}
+.url-pill{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;
+  border-radius:10px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);
+  font-family:Consolas,monospace;font-size:13px;word-break:break-all}
+.url-pill a{color:#ffd000;text-decoration:none;font-weight:700}
+h2{margin:22px 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.6)}
+.profiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+.pcard{display:block;padding:12px;border-radius:12px;background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.14);color:#fff;text-decoration:none;transition:transform .15s,background .15s}
+.pcard:hover{background:rgba(255,255,255,.12);transform:translateY(-2px)}
+.pcard b{display:block;font-size:15px;margin-bottom:4px}
+.pcard span{display:block;font-size:11px;color:rgba(255,255,255,.65)}
+.back{display:inline-block;margin-top:18px;color:#05d9e8;text-decoration:none;font-size:13px;font-weight:600}
+@media (max-width:560px){.grid{grid-template-columns:1fr;justify-items:center;text-align:center}}
+</style></head><body>
+<div class="card">
+  <h1>LyricsBox — Cihaz Qoş</h1>
+  <p class="sub">Telefon, planşet, 2-ci monitor və ya TV-ni eyni Wi-Fi üzərindən bir toxunuşla qoşun.</p>
+
+  <div class="grid">
+    <div id="qr-box"></div>
+    <div class="urls" id="url-list"></div>
+  </div>
+
+  <h2>Otaq / Kanal (Room)</h2>
+  <div style="display:flex;gap:8px;margin-bottom:14px">
+    <input id="room-in" value="default" placeholder="məs: otaq1, salon, qonaq" style="flex:1;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);color:#fff;font:inherit">
+  </div>
+
+  <h2>Hazır Ekran Profilləri (One-Tap)</h2>
+  <div class="profiles" id="prof-links"></div>
+
+  <a class="back" href="/">← Ekrana qayıt</a>
+</div>
+<script src="/qr.js"></script>
+<script>
+(async function(){
+  let info={localUrl:location.origin,ipUrls:[location.origin]};
+  try{info=await (await fetch('/network-info')).json()}catch(_){}
+  const primary=info.ipUrls[0]||info.localUrl;
+  document.getElementById('qr-box').innerHTML=LyricQR.toSVG(primary+'/?profile=phone');
+
+  const ul=document.getElementById('url-list');
+  const addUrl=(label,u)=>{
+    const d=document.createElement('div');
+    d.className='url-pill';
+    d.innerHTML=`<span>${label}: <a href="${u}" target="_blank">${u}</a></span>`;
+    ul.appendChild(d);
+  };
+  addUrl('mDNS',info.localUrl);
+  info.ipUrls.forEach(u=>addUrl('LAN IP',u));
+
+  const profs=[
+    {id:'phone',title:'📱 PhoneBox',desc:'Yaxın telefon / horizontal ekran'},
+    {id:'monitor',title:'🖥️ Monitor',desc:'İş/oyun zamanı balanslı ekran'},
+    {id:'tv',title:'📺 TV Screen',desc:'Uzaq məsafə, iri şrift'},
+    {id:'night',title:'🌙 Night / Sleep',desc:'İsti ton, dimmer və yuxu taymeri'}
+  ];
+  const pl=document.getElementById('prof-links');
+  const roomIn=document.getElementById('room-in');
+  function renderLinks(){
+    const r=(roomIn.value||'default').trim();
+    const rq=r&&r!=='default'?'&room='+encodeURIComponent(r):'';
+    document.getElementById('qr-box').innerHTML=LyricQR.toSVG(primary+'/?profile=phone'+rq);
+    pl.innerHTML='';
+    profs.forEach(p=>{
+      const a=document.createElement('a');
+      a.className='pcard';
+      a.href='/?profile='+p.id+rq;
+      a.innerHTML=`<b>${p.title}</b><span>${p.desc}</span>`;
+      pl.appendChild(a);
+    });
+  }
+  roomIn.addEventListener('input',renderLinks);
+  renderLinks();
+})();
+</script></body></html>
