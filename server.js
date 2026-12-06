@@ -288,6 +288,13 @@ function printBanner(port) {
   console.log('  Scan QR to open on phone (' + primaryUrl + '/?profile=phone):');
   console.log(LyricQR.toASCII(primaryUrl + '/?profile=phone'));
   console.log('========================================\n');
+
+  if (process.argv.includes('--open') || process.env.LYRICBOX_OPEN === '1') {
+    const openUrl = 'http://localhost' + suffix;
+    try {
+      spawn('cmd', ['/c', 'start', '', openUrl], { detached: true, stdio: 'ignore' }).unref();
+    } catch (_) {}
+  }
 }
 
 /* Built-in Windows Media Agent (no second terminal needed!) */
